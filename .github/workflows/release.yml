@@ -1,0 +1,52 @@
+name: release
+
+on:
+  push:
+    branches:
+      - "**" # 每次 push 任意分支都触发（tag push 不触发，避免回环）
+
+permissions:
+  contents: write
+
+jobs:
+  goreleaser:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # GoReleaser 需要完整 tag 历史生成版本与 changelog
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: true
+
+      # 版本号带日期（北京时间，形如 v2026.12.01）：
+      # 先删除所有旧日期的 release（连同其 tag），再把当天 tag 移到当前 commit ——
+      # 全仓库始终只保留最新一个 release，旧的不保留
+      - name: Tag with date and remove old releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v$(TZ='Asia/Shanghai' date +%Y.%m.%d)"
+          gh release list --json tagName -q '.[].tagName' | while read -r t; do
+            if [ -n "$t" ] && [ "$t" != "$TAG" ]; then
+              gh release delete "$t" --yes --cleanup-tag
+            fi
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -f "$TAG"
+          git push origin "$TAG" --force
+          echo "本次 release 版本: $TAG"
+
+      - name: Run GoReleaser
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
