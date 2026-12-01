@@ -1,0 +1,16 @@
+# 编译产物（go build -o xxx.exe）
+*.exe
+
+# 运行生成的报告与导出（-report / -json）
+*.html
+*.json
+
+# 生成的测试样本 PDF（go run ./testdata/gen 可重建）
+*.pdf
+
+# 系统/编辑器杂项
+Thumbs.db
+desktop.ini
+.DS_Store
+.idea/
+.vscode/
